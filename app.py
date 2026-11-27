@@ -46,6 +46,22 @@ AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD", "").strip()
 AUTH_USER = os.environ.get("AUTH_USER", "tubegrab").strip()
 
 
+# ---------------------------------------------------------------- cookies
+#
+# Cloud-host IPs (Render, AWS, etc.) get flagged by YouTube's bot-check far
+# more than home connections. Fix: export your own YouTube cookies (while
+# logged in, in Netscape cookie-file format, e.g. via the "Get cookies.txt
+# LOCALLY" browser extension) and set their full contents as the YT_COOKIES
+# env var on the host. If set, yt-dlp uses them to look like a real browser.
+
+COOKIE_FILE = None
+_yt_cookies = os.environ.get("YT_COOKIES", "").strip()
+if _yt_cookies:
+    COOKIE_FILE = os.path.join(BASE_DIR, ".yt_cookies.txt")
+    with open(COOKIE_FILE, "w", encoding="utf-8") as _f:
+        _f.write(_yt_cookies + "\n")
+
+
 def _unauthorized():
     return Response(
         "Authentication required.", 401,
@@ -248,6 +264,8 @@ def build_opts(job: dict) -> dict:
         "no_warnings": True,
         "noprogress": True,
     }
+    if COOKIE_FILE:
+        opts["cookiefile"] = COOKIE_FILE
     if job.get("playlist_items"):
         opts["playlist_items"] = job["playlist_items"]
 
@@ -362,6 +380,8 @@ def api_info():
         return jsonify(error="Paste a link first."), 400
 
     base = {"quiet": True, "no_warnings": True, "skip_download": True}
+    if COOKIE_FILE:
+        base["cookiefile"] = COOKIE_FILE
     try:
         with yt_dlp.YoutubeDL({**base, "extract_flat": "in_playlist"}) as ydl:
             info = ydl.extract_info(url, download=False)
